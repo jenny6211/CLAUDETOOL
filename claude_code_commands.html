@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code 指令速查表</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f8f7f4;color:#1a1a18;padding:1.5rem;font-size:14px}
+h1{font-size:20px;font-weight:500;margin-bottom:1rem}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:0.75rem}
+input#search{flex:1;min-width:180px;padding:7px 12px;font-size:14px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#1a1a18}
+input#search:focus{outline:none;box-shadow:0 0 0 2px #3b82f6}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:1rem}
+.chip{padding:4px 12px;font-size:12px;border:1px solid #ddd;border-radius:20px;background:#fff;color:#555;cursor:pointer}
+.chip:hover{border-color:#999;color:#111}
+.chip.active{background:#eee;border-color:#999;color:#111;font-weight:500}
+.count{font-size:12px;color:#888;margin-left:auto;align-self:center;white-space:nowrap}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;background:#fff;border-radius:10px;overflow:hidden;border:1px solid #e5e5e0}
+thead th{text-align:left;font-weight:500;font-size:12px;color:#777;padding:8px 12px;border-bottom:1px solid #e5e5e0;background:#f5f4f1;white-space:nowrap}
+tbody tr{border-bottom:1px solid #f0efeb}
+tbody tr:hover{background:#fafaf8}
+td{padding:8px 12px;vertical-align:top;line-height:1.5}
+td.cmd{font-family:'SF Mono',Menlo,Consolas,monospace;font-size:12px;color:#1d6fa4;min-width:170px;white-space:nowrap}
+td.alias{font-size:11px;color:#aaa;font-family:'SF Mono',Menlo,Consolas,monospace}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:500;white-space:nowrap}
+.b0{background:#eeedfe;color:#3c3489}
+.b1{background:#e1f5ee;color:#085041}
+.b2{background:#e6f1fb;color:#0c447c}
+.b3{background:#faeeda;color:#633806}
+.b4{background:#faece7;color:#712b13}
+.b5{background:#eaf3de;color:#27500a}
+.b6{background:#fbeaf0;color:#72243e}
+.b7{background:#f1efe8;color:#444441}
+.b8{background:#fcebeb;color:#791f1f}
+.b9{background:#dbeafe;color:#1e40af}
+.b10{background:#d1fae5;color:#065f46}
+.b11{background:#fef3c7;color:#92400e}
+.b12{background:#fce7f3;color:#9d174d}
+.b13{background:#f0fdf4;color:#166534}
+.sec{background:#f5f4f1;font-size:11px;font-weight:500;color:#888;padding:5px 12px;letter-spacing:.04em}
+kbd{display:inline-block;padding:1px 6px;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:11px;border:1px solid #ccc;border-radius:4px;background:#f5f4f1;color:#333}
+.empty{text-align:center;padding:2rem;color:#aaa;font-size:13px}
+</style>
+</head>
+<body>
+<h1>Claude Code 指令與快捷鍵速查表</h1>
+<div class="toolbar">
+  <input id="search" type="search" placeholder="搜尋指令或說明…" oninput="filter()">
+  <span class="count" id="count"></span>
+</div>
+<div class="filters" id="filters"></div>
+<div class="wrap">
+<table id="tbl">
+<thead>
+  <tr>
+    <th style="width:185px">指令 / 快捷鍵</th>
+    <th style="width:100px">類別</th>
+    <th>說明</th>
+    <th style="width:150px">別名 / 動作</th>
+  </tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+<p class="empty" id="empty" style="display:none">找不到符合的項目</p>
+</div>
+<script>
+const cats=[
+  {k:'對話與上下文',b:'b0'},
+  {k:'程式碼版本',b:'b1'},
+  {k:'任務規劃',b:'b2'},
+  {k:'Agent管理',b:'b3'},
+  {k:'工作階段',b:'b4'},
+  {k:'模型效能',b:'b5'},
+  {k:'介面個人化',b:'b6'},
+  {k:'記憶體與權限',b:'b7'},
+  {k:'外部整合',b:'b8'},
+  {k:'Skills & Plugins',b:'b9'},
+  {k:'診斷與費用',b:'b10'},
+  {k:'團隊協作',b:'b11'},
+  {k:'快捷鍵',b:'b12'},
+  {k:'其他',b:'b13'},
+];
+const rows=[
+  ['對話與上下文','/btw <問題>','提出側邊問題，不寫入對話歷史，不污染主線',''],
+  ['對話與上下文','/compact [焦點]','壓縮對話歷史釋放上下文，可指定保留重點（例：/compact 保留認證邏輯）',''],
+  ['對話與上下文','/context [all]','視覺化上下文使用量，標出記憶體膨脹點；傳入 all 展開細節',''],
+  ['對話與上下文','/clear [名稱]','清空上下文開啟新對話，舊對話仍可用 /resume 取回','/reset、/new'],
+  ['對話與上下文','/recap','按需生成目前工作階段的單行摘要',''],
+  ['對話與上下文','/export [檔名]','匯出對話為純文字；不帶檔名則開啟複製/儲存對話框',''],
+  ['對話與上下文','/copy [N]','複製最後一個回覆；/copy 2 複製倒數第二個；有程式碼時出現互動選擇器',''],
+  ['程式碼版本','/diff','互動式差異檢視器：左右鍵切換 git diff／每回合變更',''],
+  ['程式碼版本','/rewind','將對話和程式碼倒帶到上一個 checkpoint，或從選定訊息重新摘要','/checkpoint、/undo'],
+  ['程式碼版本','/branch [名稱]','在此時刻建立對話分支，用於實驗不同方向','/fork'],
+  ['程式碼版本','/add-dir <路徑>','為本次工作階段新增額外工作目錄（僅授予檔案存取）',''],
+  ['程式碼版本','/security-review','分析待處理變更，偵測注入、驗證、資料洩露等安全風險',''],
+  ['程式碼版本','/review [PR]','在目前工作階段本地審閱 pull request；深度審閱請用 /ultrareview',''],
+  ['任務規劃','/plan [描述]','進入 Plan Mode，Claude 先擬計畫再動手；可帶描述立即開始',''],
+  ['任務規劃','/ultraplan <提示>','在 ultraplan 工作階段草擬計畫，可瀏覽器檢視或遠端執行',''],
+  ['任務規劃','/goal [條件|clear]','設定持續目標，Claude 跨回合持續工作直到條件達成；clear 提前移除',''],
+  ['任務規劃','/schedule [描述]','建立、更新、列出或執行雲端例行工作，對話式引導設定','/routines'],
+  ['任務規劃','/autofix-pr [提示]','監視目前分支 PR，在 CI 失敗或審閱評論時自動推送修復；需 gh CLI',''],
+  ['Agent管理','/agents','管理 agent 配置，也是 Agent 管理員入口',''],
+  ['Agent管理','/tasks','列出並管理目前工作階段背景執行的工作','/bashes'],
+  ['Agent管理','/background [提示]','將目前工作階段分離為背景 agent 執行，釋放終端機','/bg'],
+  ['Agent管理','/stop','停止目前附加的背景工作階段；記錄與 worktree 保留',''],
+  ['工作階段','/rename [名稱]','重新命名目前工作階段；不帶名稱則從對話歷史自動生成',''],
+  ['工作階段','/resume [工作階段]','按 ID 或名稱繼續對話，或開啟工作階段選擇器','/continue'],
+  ['工作階段','/desktop','將目前工作階段移至桌面應用繼續（僅限 macOS/Windows）','/app'],
+  ['工作階段','/teleport','將網頁版工作階段拉入此終端機；需 claude.ai 訂閱','/tp'],
+  ['工作階段','/remote-control','讓此工作階段可從 claude.ai 遠端控制','/rc'],
+  ['工作階段','/remote-env','配置以 --remote 啟動的網頁工作階段的預設遠端環境',''],
+  ['工作階段','/sandbox','切換 sandbox 模式（僅限支援平台）',''],
+  ['模型效能','/model [模型]','切換 AI 模型；支援的模型可用左右鍵調整努力程度',''],
+  ['模型效能','/effort [low|medium|high|xhigh|max|auto]','調整模型努力程度；max 僅限本次工作階段；不帶引數開啟互動滑桿',''],
+  ['模型效能','/fast [on|off]','切換快速模式',''],
+  ['介面個人化','/config','開啟設定介面，調整主題、模型、輸出樣式等','/settings'],
+  ['介面個人化','/theme','更換色彩主題，含自動跟隨終端機深淺色、色盲無障礙及自訂主題',''],
+  ['介面個人化','/color [顏色|default]','設定本次工作階段提示列顏色；不帶引數隨機選色',''],
+  ['介面個人化','/tui [default|fullscreen]','切換終端機 UI 渲染器（fullscreen 啟用無閃爍 alt-screen）',''],
+  ['介面個人化','/focus','切換焦點檢視，僅顯示最後提示、單行工具摘要和最終回應（僅限全螢幕）',''],
+  ['介面個人化','/scroll-speed','互動調整滑鼠滾輪捲動速度（僅限全螢幕渲染）',''],
+  ['介面個人化','/keybindings','開啟或建立快捷鍵配置檔案',''],
+  ['介面個人化','/statusline','配置狀態列顯示內容；不帶引數從 shell 提示自動配置',''],
+  ['介面個人化','/terminal-setup','配置 Shift+Enter 等快捷鍵（VS Code、Cursor、Warp、Zed 需要時顯示）',''],
+  ['記憶體與權限','/memory','編輯 CLAUDE.md 記憶體檔案、啟用/停用自動記憶體、檢視記憶體項目',''],
+  ['記憶體與權限','/permissions','管理工具的允許、詢問、拒絕規則；可檢視 Auto Mode 拒絕紀錄','/allowed-tools'],
+  ['記憶體與權限','/init','用 CLAUDE.md 初始化專案；設定 CLAUDE_CODE_NEW_INIT=1 可進互動式引導',''],
+  ['外部整合','/mcp','管理 MCP 伺服器連線與 OAuth 驗證',''],
+  ['外部整合','/ide','管理 IDE 整合並顯示連線狀態',''],
+  ['外部整合','/chrome','配置 Claude in Chrome 設定',''],
+  ['外部整合','/install-github-app','為存放庫設定 Claude GitHub Actions 整合',''],
+  ['外部整合','/install-slack-app','安裝 Claude Slack 應用程式（開啟瀏覽器完成 OAuth）',''],
+  ['外部整合','/voice [hold|tap|off]','切換語音聽寫模式；需 Claude.ai 帳戶',''],
+  ['外部整合','/web-setup','用本地 gh CLI 認證將 GitHub 帳號連接至網頁版 Claude Code',''],
+  ['外部整合','/setup-bedrock','互動式精靈配置 Amazon Bedrock 驗證、區域與模型',''],
+  ['外部整合','/setup-vertex','互動式精靈配置 Google Vertex AI 驗證、專案與區域',''],
+  ['Skills & Plugins','/skills','列出可用 skills；按 t 依 token 計數排序；按 Space 隱藏 skill',''],
+  ['Skills & Plugins','/plugin','管理 Claude Code plugins',''],
+  ['Skills & Plugins','/reload-plugins','重新載入所有作用中 plugins 套用變更，無需重啟',''],
+  ['診斷與費用','/doctor','診斷並驗證 Claude Code 安裝與設定；按 f 可讓 Claude 自動修復問題',''],
+  ['診斷與費用','/heapdump','將 JS 堆快照寫入 ~/Desktop，用於診斷高記憶體使用',''],
+  ['診斷與費用','/usage','顯示工作階段成本、方案使用限制與活動統計','/cost、/stats'],
+  ['診斷與費用','/extra-usage','配置額外使用量，在達到速率限制時繼續工作',''],
+  ['診斷與費用','/status','開啟設定介面的狀態標籤（版本、模型、帳戶、連線）',''],
+  ['診斷與費用','/insights','產生報告，分析工作階段的專案領域、互動模式與摩擦點',''],
+  ['診斷與費用','/privacy-settings','檢視與更新隱私設定（僅限 Pro/Max）',''],
+  ['診斷與費用','/upgrade','開啟升級頁面',''],
+  ['診斷與費用','/login / /logout','登入/登出 Anthropic 帳戶',''],
+  ['診斷與費用','/passes','分享一週免費 Claude Code 通行證（帳戶符合資格時顯示）',''],
+  ['團隊協作','/team-onboarding','從過去 30 天使用歷史產生團隊入職 Markdown 指南',''],
+  ['快捷鍵','Ctrl+C','取消目前操作（無法重新綁定）','app:interrupt'],
+  ['快捷鍵','Ctrl+D','結束 Claude Code（無法重新綁定）','app:exit'],
+  ['快捷鍵','Ctrl+T','顯示/隱藏工作清單','app:toggleTodos'],
+  ['快捷鍵','Ctrl+O','切換詳細逐字稿檢視','app:toggleTranscript'],
+  ['快捷鍵','Ctrl+J','插入換行，不送出','chat:newline'],
+  ['快捷鍵','Escape','取消目前輸入','chat:cancel'],
+  ['快捷鍵','Ctrl+L','強制全螢幕重繪並保留輸入；全螢幕下兩秒內按兩次執行 /clear','chat:clearInput'],
+  ['快捷鍵','Cmd+K','全螢幕模式下兩秒內按兩次執行 /clear','chat:clearScreen'],
+  ['快捷鍵','Ctrl+G / Ctrl+X Ctrl+E','在外部編輯器開啟輸入內容','chat:externalEditor'],
+  ['快捷鍵','Ctrl+S','暫存目前提示','chat:stash'],
+  ['快捷鍵','Ctrl+_ / Ctrl+Shift+-','復原上一個動作','chat:undo'],
+  ['快捷鍵','Shift+Tab','循環切換權限模式','chat:cycleMode'],
+  ['快捷鍵','Meta+P','開啟模型選擇器','chat:modelPicker'],
+  ['快捷鍵','Meta+O','切換快速模式','chat:fastMode'],
+  ['快捷鍵','Meta+T','切換延伸思考模式','chat:thinkingToggle'],
+  ['快捷鍵','Ctrl+X Ctrl+K','終止本工作階段所有背景子 agent','chat:killAgents'],
+  ['快捷鍵','Ctrl+R','開啟歷史搜尋','history:search'],
+  ['快捷鍵','↑','上一筆歷史記錄','history:previous'],
+  ['快捷鍵','↓','下一筆歷史記錄','history:next'],
+  ['其他','/help','顯示說明與可用命令',''],
+  ['其他','/powerup','以互動式課程（附動畫演示）探索 Claude Code 功能',''],
+  ['其他','/release-notes','在互動式版本選擇器中檢視變更日誌',''],
+  ['其他','/feedback','提交意見反應或回報問題','/bug'],
+  ['其他','/mobile','顯示 QR Code 下載 Claude 行動應用','/ios、/android'],
+  ['其他','/radio','在瀏覽器開啟 Claude FM lo-fi 廣播',''],
+  ['其他','/stickers','訂購 Claude Code 貼紙',''],
+  ['其他','/exit','結束 CLI','/quit'],
+];
+
+const catBadge={};
+cats.forEach(c=>catBadge[c.k]=c.b);
+
+let activeCat='全部';
+
+function buildFilters(){
+  const f=document.getElementById('filters');
+  ['全部',...cats.map(c=>c.k)].forEach(k=>{
+    const btn=document.createElement('button');
+    btn.className='chip'+(k==='全部'?' active':'');
+    btn.textContent=k;
+    btn.onclick=()=>{
+      activeCat=k;
+      document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+      btn.classList.add('active');
+      filter();
+    };
+    f.appendChild(btn);
+  });
+}
+
+function filter(){
+  const q=document.getElementById('search').value.toLowerCase();
+  const tb=document.getElementById('tbody');
+  tb.innerHTML='';
+  let n=0, lastCat='';
+  rows.forEach(r=>{
+    const [cat,cmd,desc,alias]=r;
+    if(activeCat!=='全部'&&activeCat!==cat)return;
+    if(q&&!cmd.toLowerCase().includes(q)&&!desc.toLowerCase().includes(q)&&!alias.toLowerCase().includes(q))return;
+    if(cat!==lastCat){
+      const sr=document.createElement('tr');
+      sr.innerHTML=`<td colspan="4" class="sec">${cat}</td>`;
+      tb.appendChild(sr);
+      lastCat=cat;
+    }
+    const tr=document.createElement('tr');
+    const bi=catBadge[cat]||'b13';
+    const cmdHtml=cat==='快捷鍵'
+      ?cmd.split(' / ').map(k=>`<kbd>${k}</kbd>`).join(' / ')
+      :`<span style="font-family:'SF Mono',Menlo,Consolas,monospace;font-size:12px;color:#1d6fa4">${cmd}</span>`;
+    tr.innerHTML=`<td class="cmd">${cmdHtml}</td><td><span class="badge ${bi}">${cat}</span></td><td>${desc}</td><td class="alias">${alias}</td>`;
+    tb.appendChild(tr);
+    n++;
+  });
+  document.getElementById('count').textContent=`共 ${n} 項`;
+  document.getElementById('empty').style.display=n?'none':'block';
+}
+
+buildFilters();
+filter();
+</script>
+</body>
+</html>
